@@ -81,9 +81,6 @@ class MainActivity : ComponentActivity() {
                 var eqEnabled by remember { mutableStateOf(true) }
                 val eqBands = remember { mutableStateListOf(0f, 0f, 0f, 0f, 0f) }
                 var bass by remember { mutableFloatStateOf(0f) }
-                fun sendEffect(action: String, key: String, value: Int) {
-                    sendBroadcast(Intent(action).setPackage(packageName).putExtra(key, value))
-                }
                 val filteredTracks = remember(tracks, searchQuery) {
                     if (searchQuery.isBlank()) tracks else tracks.filter {
                         it.title.contains(searchQuery, ignoreCase = true) ||
@@ -206,7 +203,6 @@ class MainActivity : ComponentActivity() {
                                             value = eqBands[index],
                                             onValueChange = { value ->
                                                 eqBands[index] = value
-                                                sendEffect(PlaybackService.ACTION_EQ_BAND, PlaybackService.EXTRA_BAND, index)
                                                 sendBroadcast(Intent(PlaybackService.ACTION_EQ_BAND).setPackage(packageName)
                                                     .putExtra(PlaybackService.EXTRA_BAND, index)
                                                     .putExtra(PlaybackService.EXTRA_LEVEL, (value * 100).toInt()))
