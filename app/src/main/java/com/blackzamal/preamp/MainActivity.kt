@@ -1,6 +1,7 @@
 package com.blackzamal.preamp
 import android.Manifest
 import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -75,6 +77,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             PreAmpTheme {
                 var searchQuery by remember { mutableStateOf("") }
+                var showEqDialog by remember { mutableStateOf(false) }
+                var eqEnabled by remember { mutableStateOf(true) }
+                val eqBands = remember { mutableStateListOf(0f, 0f, 0f, 0f, 0f) }
+                var bass by remember { mutableFloatStateOf(0f) }
+                fun sendEffect(action: String, key: String, value: Int) {
+                    sendBroadcast(Intent(action).setPackage(packageName).putExtra(key, value))
+                }
                 val filteredTracks = remember(tracks, searchQuery) {
                     if (searchQuery.isBlank()) tracks else tracks.filter {
                         it.title.contains(searchQuery, ignoreCase = true) ||
@@ -92,7 +101,10 @@ class MainActivity : ComponentActivity() {
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("YOUR LIBRARY", color = muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        TextButton(onClick = { if (allowed) scan() }) { Text("RESCAN", color = orange) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { if (allowed) scan() }) { Text("RESCAN", color = orange) }
+                            TextButton(onClick = { showEqDialog = true }) { Text("EQUALIZER", color = orange) }
+                        }
                     }
                     if (!allowed) {
                         Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -168,6 +180,62 @@ class MainActivity : ComponentActivity() {
                                 Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = "Play or pause", tint = Color.Black)
                             }
                             IconButton(onClick = { controller?.seekToNextMediaItem() }) { Icon(Icons.Default.SkipNext, contentDescription = "Next", tint = Color.White) }
+                        }
+                    }
+                }
+                if (showEqDialog) {
+                    Dialog(onDismissRequest = { showEqDialog = false }) {
+                        Surface(shape = RoundedCornerShape(22.dp), color = panel) {
+                            Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("AUDIO EQUALIZER", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Switch(checked = eqEnabled, onCheckedChange = {
+                                        eqEnabled = it
+                                        sendBroadcast(Intent(PlaybackService.ACTION_EQ_ENABLED).setPackage(packageName).putExtra(PlaybackService.EXTRA_ENABLED, it))
+                                    })
+                                }
+                                Text("5-band tone control", color = muted, fontSize = 12.sp)
+                                val labels = listOf("60 Hz", "230 Hz", "910 Hz", "3.6 kHz", "14 kHz")
+                                labels.forEachIndexed { index, label ->
+                                    Column(Modifier.padding(top = 12.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(label, color = Color.White, fontSize = 12.sp)
+                                            Text("${eqBands[index].toInt()} dB", color = orange, fontSize = 12.sp)
+                                        }
+                                        Slider(
+                                            value = eqBands[index],
+                                            onValueChange = { value ->
+                                                eqBands[index] = value
+                                                sendEffect(PlaybackService.ACTION_EQ_BAND, PlaybackService.EXTRA_BAND, index)
+                                                sendBroadcast(Intent(PlaybackService.ACTION_EQ_BAND).setPackage(packageName)
+                                                    .putExtra(PlaybackService.EXTRA_BAND, index)
+                                                    .putExtra(PlaybackService.EXTRA_LEVEL, (value * 100).toInt()))
+                                            },
+                                            valueRange = -12f..12f,
+                                            enabled = eqEnabled,
+                                            colors = SliderDefaults.colors(thumbColor = orange, activeTrackColor = orange)
+                                        )
+                                    }
+                                }
+                                Text("BASS BOOST  ${bass.toInt()}%", color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+                                Slider(value = bass, onValueChange = {
+                                    bass = it
+                                    sendBroadcast(Intent(PlaybackService.ACTION_BASS).setPackage(packageName)
+                                        .putExtra(PlaybackService.EXTRA_STRENGTH, (it * 10).toInt()))
+                                }, valueRange = 0f..100f, colors = SliderDefaults.colors(thumbColor = orange, activeTrackColor = orange))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    TextButton(onClick = {
+                                        for (i in 0..4) {
+                                            eqBands[i] = 0f
+                                            sendBroadcast(Intent(PlaybackService.ACTION_EQ_BAND).setPackage(packageName)
+                                                .putExtra(PlaybackService.EXTRA_BAND, i).putExtra(PlaybackService.EXTRA_LEVEL, 0))
+                                        }
+                                        bass = 0f
+                                        sendBroadcast(Intent(PlaybackService.ACTION_BASS).setPackage(packageName).putExtra(PlaybackService.EXTRA_STRENGTH, 0))
+                                    }) { Text("RESET", color = muted) }
+                                    TextButton(onClick = { showEqDialog = false }) { Text("DONE", color = orange) }
+                                }
+                            }
                         }
                     }
                 }
