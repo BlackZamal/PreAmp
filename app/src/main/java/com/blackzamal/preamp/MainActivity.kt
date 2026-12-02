@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
                             Text("PREAMP", color = orange, fontSize = 26.sp, fontWeight = FontWeight.Black)
                             Text("Feel every detail.", color = muted, fontSize = 12.sp)
                         }
-                        Text("0.3.0", color = muted)
+                        Text("0.4.0", color = muted)
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("YOUR LIBRARY", color = muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
